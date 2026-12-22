@@ -302,7 +302,18 @@ def main():
                                   f"(PC {PC_IP}).")
                 elif text.startswith("/wake"):
                     wake(PC_MAC, PC_IP)
-                    send(chat_id, "Pacote magico enviado. PC deve ligar em alguns segundos.")
+                    send(chat_id, "Pacote magico enviado. Verificando por "
+                                  "ping se o PC acordou...")
+                    acordou = False
+                    for _ in range(18):
+                        time.sleep(5)
+                        if online(PC_IP):
+                            acordou = True
+                            break
+                    send(chat_id, "PC acordou e respondeu ao ping."
+                         if acordou else
+                         "PC nao respondeu ao ping em 90s (pode ter ligado "
+                         "sem entrar na rede, ou nao acordou).")
                 elif text.split() and text.split()[0] in (
                         "/desliga", "/cancela_desliga", "/suspende"):
                     if not PONTE_SEGREDO:
@@ -322,6 +333,19 @@ def main():
                 elif text.startswith("/status"):
                     send(chat_id, "PC ligado e respondendo." if online(PC_IP)
                          else "PC nao respondeu (desligado ou ainda ligando).")
+                elif text.startswith("/verifica"):
+                    alvos = dict(KNOWN_DEVICES)
+                    alvos[local_ip()] = "esta ponte"
+                    if TV_IP:
+                        alvos[TV_IP] = "TV Google"
+                    linhas = ["Verificacao por ping:"]
+                    for ip, nome in sorted(alvos.items()):
+                        if not ip:
+                            continue
+                        linhas.append(f"- {nome} ({ip}): "
+                                      + ("respondeu" if online(ip)
+                                         else "sem resposta"))
+                    send(chat_id, "\n".join(linhas))
                 elif text.startswith("/dispositivos") or text.startswith("/rede"):
                     send(chat_id, "Varrendo a rede, um instante...")
                     send(chat_id, list_devices())
