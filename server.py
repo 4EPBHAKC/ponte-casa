@@ -50,6 +50,46 @@ def autorizado(request):
     return token in SESSOES and SESSOES[token] > time.time()
 
 
+def senha_ok(request):
+    return bool(SENHA) and hmac.compare_digest(
+        request.headers.get("x-webremote-senha", ""), SENHA)
+
+
+@app.get("/api/tela.jpg")
+def api_tela(request: Request):
+    if not senha_ok(request):
+        return Response(status_code=401)
+    return tela(request)
+
+
+@app.post("/api/comando")
+async def api_comando(request: Request):
+    if not senha_ok(request):
+        return JSONResponse({"ok": False}, status_code=401)
+    msg = await request.json()
+    largura, altura = pyautogui.size()
+    tipo = msg.get("tipo")
+    if tipo == "mover":
+        pyautogui.moveTo(float(msg["x"]) * largura, float(msg["y"]) * altura)
+    elif tipo == "clique":
+        pyautogui.click(float(msg["x"]) * largura,
+                        float(msg["y"]) * altura,
+                        button=msg.get("botao", "left"))
+    elif tipo == "duplo":
+        pyautogui.doubleClick(float(msg["x"]) * largura,
+                              float(msg["y"]) * altura)
+    elif tipo == "rolar":
+        pyautogui.scroll(int(msg.get("delta", 0)))
+    elif tipo == "texto":
+        pyautogui.typewrite(str(msg.get("texto", "")), interval=0.01)
+    elif tipo == "tecla":
+        pyautogui.press(str(msg.get("tecla", "")))
+    else:
+        return JSONResponse({"ok": False, "erro": "tipo desconhecido"},
+                            status_code=400)
+    return {"ok": True}
+
+
 @app.get("/", response_class=HTMLResponse)
 def pagina():
     return PAGINA
@@ -78,7 +118,7 @@ async def login(request: Request):
 
 @app.get("/tela.jpg")
 def tela(request: Request):
-    if not autorizado(request):
+    if not (autorizado(request) or senha_ok(request)):
         return Response(status_code=401)
     with mss.mss() as sct:
         monitor = sct.monitors[1]
