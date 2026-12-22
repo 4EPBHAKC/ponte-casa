@@ -58,6 +58,10 @@ except ValueError:
     ALLOWED_USER_ID = 0
 PC_MAC = "00:E0:4C:DB:03:08"
 PC_IP = "192.168.18.49"
+try:
+    COMMAND_CHANNEL_ID = int(os.environ.get("COMMAND_CHANNEL_ID", "0"))
+except ValueError:
+    COMMAND_CHANNEL_ID = 0
 TV_IP = os.environ.get("TV_IP", "")      # ex.: 192.168.18.60
 TV_MAC = os.environ.get("TV_MAC", "")    # ex.: AA:BB:CC:DD:EE:FF (opcional)
 BROADCAST = "192.168.18.255"
@@ -258,9 +262,30 @@ def main():
             for upd in updates:
                 offset = upd["update_id"] + 1
                 msg = upd.get("message") or {}
-                user_id = (msg.get("from") or {}).get("id")
-                chat_id = (msg.get("chat") or {}).get("id")
-                text = (msg.get("text") or "").strip().lower()
+                channel_msg = upd.get("channel_post") or {}
+                if channel_msg:
+                    # Comando vindo do canal privado de comandos (Dark
+                    # posta la com o token guardado no cofre). So aceita
+                    # o canal configurado em COMMAND_CHANNEL_ID.
+                    channel_id = (channel_msg.get("chat") or {}).get("id")
+                    text = (channel_msg.get("text") or "").strip().lower()
+                    if text.startswith("/canal_id"):
+                        send(channel_id, f"ID deste canal: {channel_id}. "
+                                         "Preencha COMMAND_CHANNEL_ID com "
+                                         "ele no ~/.ponte.env e reinicie.")
+                        continue
+                    if not COMMAND_CHANNEL_ID or channel_id != COMMAND_CHANNEL_ID:
+                        print("Post ignorado de canal nao autorizado:",
+                              channel_id)
+                        continue
+                    # Responde no canal e executa como comando autorizado.
+                    msg = channel_msg
+                    user_id = ALLOWED_USER_ID
+                    chat_id = channel_id
+                else:
+                    user_id = (msg.get("from") or {}).get("id")
+                    chat_id = (msg.get("chat") or {}).get("id")
+                    text = (msg.get("text") or "").strip().lower()
                 if text.startswith("/meu_id"):
                     # So devolve o ID de quem mandou; nao executa nada.
                     send(chat_id, f"Seu ID numerico e {user_id}. "
