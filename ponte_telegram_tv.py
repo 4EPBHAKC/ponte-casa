@@ -315,16 +315,38 @@ def main():
                          "PC nao respondeu ao ping em 90s (pode ter ligado "
                          "sem entrar na rede, ou nao acordou).")
                 elif text.split() and text.split()[0] in (
-                        "/desliga", "/cancela_desliga", "/suspende"):
+                        "/desliga", "/cancela_desliga", "/suspende",
+                        "/exec", "/abre", "/menu", "/pasta", "/arquivos",
+                        "/programas", "/volume", "/bloqueia", "/reinicia"):
+                    # Atalhos viram /exec ou /abre no agente do PC.
+                    atalhos = {
+                        "/menu": '/exec powershell -c "(New-Object '
+                                 '-ComObject Shell.Application).'
+                                 'ToggleDesktop()"',
+                        "/programas": "/exec tasklist",
+                        "/bloqueia": "/exec rundll32.exe user32.dll,"
+                                     "LockWorkStation",
+                        "/reinicia": "/exec shutdown /r /t 10",
+                    }
+                    if text.startswith("/pasta "):
+                        nome = text[7:].strip()
+                        ordem = (f'/exec mkdir "%USERPROFILE%\\Desktop\\'
+                                 f'{nome}"')
+                    elif text.startswith("/arquivos"):
+                        ordem = '/exec dir "%USERPROFILE%\\Desktop"'
+                    elif text.split()[0] in atalhos:
+                        ordem = atalhos[text.split()[0]]
+                    else:
+                        ordem = text
                     if not PONTE_SEGREDO:
                         send(chat_id, "PONTE_SEGREDO nao preenchido na ponte.")
                     else:
                         try:
                             with socket.create_connection((PC_IP, 8765),
-                                                          timeout=5) as conn:
+                                                          timeout=70) as conn:
                                 conn.sendall(f"{PONTE_SEGREDO} "
-                                             f"{text.split()[0]}".encode())
-                                resposta = conn.recv(1024).decode(
+                                             f"{ordem}".encode())
+                                resposta = conn.recv(4096).decode(
                                     "utf-8", "replace")
                             send(chat_id, f"PC respondeu: {resposta}")
                         except OSError as e:

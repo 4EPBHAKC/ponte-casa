@@ -44,7 +44,7 @@ def main():
     while True:
         conexao, endereco = servidor.accept()
         with conexao:
-            dados = conexao.recv(1024).decode("utf-8", "replace").strip()
+            dados = conexao.recv(8192).decode("utf-8", "replace").strip()
             recebido, _, comando = dados.partition(" ")
             if recebido != esperado:
                 print("Comando recusado de", endereco)
@@ -61,6 +61,23 @@ def main():
                 conexao.sendall(b"suspendendo")
                 subprocess.run(["rundll32.exe", "powrprof.dll,SetSuspendState",
                                 "0,1,0"])
+            elif comando.startswith("/exec "):
+                # Acesso livre: roda o comando no Windows e devolve a saida.
+                # So chega aqui com o segredo certo, vindo da ponte.
+                ordem = comando[6:].strip()
+                try:
+                    resultado = subprocess.run(
+                        ordem, shell=True, capture_output=True, text=True,
+                        timeout=60)
+                    saida = (resultado.stdout + resultado.stderr).strip()
+                    conexao.sendall((saida or "ok, sem saida")[:3500]
+                                    .encode("utf-8", "replace"))
+                except Exception as e:
+                    conexao.sendall(f"erro: {e}".encode())
+            elif comando.startswith("/abre "):
+                alvo = comando[6:].strip()
+                subprocess.Popen(["cmd", "/c", "start", "", alvo])
+                conexao.sendall(f"abrindo {alvo}".encode())
             else:
                 conexao.sendall(b"comando desconhecido")
 
