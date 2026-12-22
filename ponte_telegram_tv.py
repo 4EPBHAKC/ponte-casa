@@ -62,6 +62,7 @@ try:
     COMMAND_CHANNEL_ID = int(os.environ.get("COMMAND_CHANNEL_ID", "0"))
 except ValueError:
     COMMAND_CHANNEL_ID = 0
+PONTE_SEGREDO = os.environ.get("PONTE_SEGREDO", "")
 TV_IP = os.environ.get("TV_IP", "")      # ex.: 192.168.18.60
 TV_MAC = os.environ.get("TV_MAC", "")    # ex.: AA:BB:CC:DD:EE:FF (opcional)
 BROADCAST = "192.168.18.255"
@@ -302,6 +303,22 @@ def main():
                 elif text.startswith("/wake"):
                     wake(PC_MAC, PC_IP)
                     send(chat_id, "Pacote magico enviado. PC deve ligar em alguns segundos.")
+                elif text.split() and text.split()[0] in (
+                        "/desliga", "/cancela_desliga", "/suspende"):
+                    if not PONTE_SEGREDO:
+                        send(chat_id, "PONTE_SEGREDO nao preenchido na ponte.")
+                    else:
+                        try:
+                            with socket.create_connection((PC_IP, 8765),
+                                                          timeout=5) as conn:
+                                conn.sendall(f"{PONTE_SEGREDO} "
+                                             f"{text.split()[0]}".encode())
+                                resposta = conn.recv(1024).decode(
+                                    "utf-8", "replace")
+                            send(chat_id, f"PC respondeu: {resposta}")
+                        except OSError as e:
+                            send(chat_id, "Agente do PC nao respondeu "
+                                          f"(PC desligado ou agente parado): {e}")
                 elif text.startswith("/status"):
                     send(chat_id, "PC ligado e respondendo." if online(PC_IP)
                          else "PC nao respondeu (desligado ou ainda ligando).")
