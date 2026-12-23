@@ -417,7 +417,8 @@ def main():
                 elif text.split() and text.split()[0] in (
                         "/desliga", "/cancela_desliga", "/suspende",
                         "/exec", "/abre", "/menu", "/pasta", "/arquivos",
-                        "/programas", "/volume", "/bloqueia", "/reinicia"):
+                        "/programas", "/volume", "/bloqueia", "/reinicia",
+                        "/agy"):
                     # Atalhos viram /exec ou /abre no agente do PC.
                     atalhos = {
                         "/menu": '/exec powershell -c "(New-Object '
@@ -428,7 +429,11 @@ def main():
                                      "LockWorkStation",
                         "/reinicia": "/exec shutdown /r /t 10",
                     }
-                    if text.startswith("/pasta "):
+                    if text.startswith("/agy"):
+                        pergunta = text[4:].strip().replace('"', "'")
+                        ordem = ('/exec "C:\\Users\\PC\\AppData\\Local\\agy'
+                                 f'\\bin\\agy.exe" -p "{pergunta}"')
+                    elif text.startswith("/pasta "):
                         nome = text[7:].strip()
                         ordem = (f'/exec mkdir "%USERPROFILE%\\Desktop\\'
                                  f'{nome}"')
