@@ -63,6 +63,7 @@ try:
 except ValueError:
     COMMAND_CHANNEL_ID = 0
 PONTE_SEGREDO = os.environ.get("PONTE_SEGREDO", "")
+WEBREMOTE_SENHA = os.environ.get("WEBREMOTE_SENHA", "")  # mesma senha do webremote_senha.txt do PC, so no ~/.ponte.env
 TV_IP = os.environ.get("TV_IP", "")      # ex.: 192.168.18.60
 TV_MAC = os.environ.get("TV_MAC", "")    # ex.: AA:BB:CC:DD:EE:FF (opcional)
 BROADCAST = "192.168.18.255"
@@ -236,6 +237,103 @@ def handle_tv(chat_id, text):
         send(chat_id, f"Nao consegui comandar a TV: {detail}")
 
 
+
+WEBREMOTE = f"http://{PC_IP}:8766"
+
+
+def webremote_comando(payload):
+    """Manda clique/tecla/texto pro WebRemote do PC pela rede local."""
+    if not WEBREMOTE_SENHA:
+        return False, "WEBREMOTE_SENHA nao preenchido na ponte."
+    data = json.dumps(payload).encode()
+    req = urllib.request.Request(
+        f"{WEBREMOTE}/api/comando", data=data,
+        headers={"Content-Type": "application/json",
+                 "x-webremote-senha": WEBREMOTE_SENHA})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status == 200, ""
+    except Exception as e:
+        return False, str(e)
+
+
+def send_tela(chat_id):
+    """Busca a foto da tela no WebRemote e manda como foto no Telegram."""
+    if not WEBREMOTE_SENHA:
+        send(chat_id, "WEBREMOTE_SENHA nao preenchido na ponte.")
+        return
+    req = urllib.request.Request(
+        f"{WEBREMOTE}/api/tela.jpg",
+        headers={"x-webremote-senha": WEBREMOTE_SENHA})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            jpeg = resp.read()
+    except Exception as e:
+        send(chat_id, f"Nao consegui pegar a tela do PC: {e}")
+        return
+    boundary = "----ponte" + str(int(time.time()))
+    body = (
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="chat_id"\r\n\r\n'
+        f"{chat_id}\r\n"
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="photo"; '
+        f'filename="tela.jpg"\r\n'
+        f"Content-Type: image/jpeg\r\n\r\n"
+    ).encode() + jpeg + f"\r\n--{boundary}--\r\n".encode()
+    req = urllib.request.Request(
+        f"{API}/sendPhoto", data=body,
+        headers={"Content-Type":
+                 f"multipart/form-data; boundary={boundary}"})
+    try:
+        with urllib.request.urlopen(req, timeout=35) as resp:
+            json.load(resp)
+    except Exception as e:
+        send(chat_id, f"Tela capturada, mas o envio falhou: {e}")
+
+
+def handle_webremote(chat_id, text, raw_text):
+    parts = text.split()
+    cmd = parts[0]
+    if cmd == "/tela":
+        send_tela(chat_id)
+        return
+    if cmd in ("/clique", "/duplo"):
+        try:
+            x, y = float(parts[1].replace(",", ".")), float(parts[2].replace(",", "."))
+            assert 0 <= x <= 1 and 0 <= y <= 1
+        except (IndexError, ValueError, AssertionError):
+            send(chat_id, f"Uso: {cmd} X Y com X e Y de 0 a 1. "
+                          f"Ex.: {cmd} 0.5 0.5")
+            return
+        ok, detail = webremote_comando(
+            {"tipo": "clique" if cmd == "/clique" else "duplo",
+             "x": x, "y": y})
+    elif cmd == "/texto":
+        texto = raw_text[len("/texto"):].strip()
+        if not texto:
+            send(chat_id, "Uso: /texto <o que digitar no PC>")
+            return
+        ok, detail = webremote_comando({"tipo": "texto", "texto": texto})
+    elif cmd == "/tecla":
+        if len(parts) < 2:
+            send(chat_id, "Uso: /tecla enter (ou esc, backspace, tab...)")
+            return
+        ok, detail = webremote_comando({"tipo": "tecla", "tecla": parts[1]})
+    elif cmd == "/rolar":
+        try:
+            delta = int(parts[1])
+        except (IndexError, ValueError):
+            send(chat_id, "Uso: /rolar 3 (positivo sobe, negativo desce)")
+            return
+        ok, detail = webremote_comando({"tipo": "rolar", "delta": delta})
+    else:
+        return
+    send(chat_id, f"Comando {cmd} executado no PC." if ok
+         else f"Nao consegui executar {cmd} no PC: {detail}")
+
+
+
 def main():
     if not BOT_TOKEN or BOT_TOKEN == "COLE_O_TOKEN_AQUI":
         print("FALTA o BOT_TOKEN: preencha ~/.ponte.env no aparelho "
@@ -269,7 +367,8 @@ def main():
                     # posta la com o token guardado no cofre). So aceita
                     # o canal configurado em COMMAND_CHANNEL_ID.
                     channel_id = (channel_msg.get("chat") or {}).get("id")
-                    text = (channel_msg.get("text") or "").strip().lower()
+                    raw_text = (channel_msg.get("text") or "").strip()
+                    text = raw_text.lower()
                     if text.startswith("/canal_id"):
                         send(channel_id, f"ID deste canal: {channel_id}. "
                                          "Preencha COMMAND_CHANNEL_ID com "
@@ -286,7 +385,8 @@ def main():
                 else:
                     user_id = (msg.get("from") or {}).get("id")
                     chat_id = (msg.get("chat") or {}).get("id")
-                    text = (msg.get("text") or "").strip().lower()
+                    raw_text = (msg.get("text") or "").strip()
+                    text = raw_text.lower()
                 if text.startswith("/meu_id"):
                     # So devolve o ID de quem mandou; nao executa nada.
                     send(chat_id, f"Seu ID numerico e {user_id}. "
@@ -371,6 +471,10 @@ def main():
                 elif text.startswith("/dispositivos") or text.startswith("/rede"):
                     send(chat_id, "Varrendo a rede, um instante...")
                     send(chat_id, list_devices())
+                elif text.split() and text.split()[0] in (
+                        "/tela", "/clique", "/duplo", "/texto",
+                        "/tecla", "/rolar"):
+                    handle_webremote(chat_id, text, raw_text)
                 elif (text.split() and text.split()[0] in TV_KEYS) \
                         or text.startswith("/tv_status"):
                     handle_tv(chat_id, text)

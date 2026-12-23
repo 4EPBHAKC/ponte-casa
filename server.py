@@ -220,6 +220,28 @@ if __name__ == "__main__":
     if not SENHA:
         raise SystemExit("FALTA a senha: crie webremote_senha.txt ao lado "
                          "do script ou defina WEBREMOTE_SENHA.")
+    import socket
+
     import uvicorn
-    print(f"WebRemote ouvindo na porta {PORTA} (IPv6).")
-    uvicorn.run(app, host="::", port=PORTA)
+    # Escuta nos dois: IPv6 (acesso de fora, regra no roteador) e IPv4
+    # (rede local, pra ponte do celular buscar a tela em 192.168.18.49).
+    # No Windows, um socket so em "::" nao aceita IPv4, por isso os dois.
+    sockets = []
+    v6 = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+    v6.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        v6.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+    except (AttributeError, OSError):
+        pass
+    v6.bind(("::", PORTA))
+    sockets.append(v6)
+    try:
+        v4 = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        v4.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        v4.bind(("0.0.0.0", PORTA))
+        sockets.append(v4)
+    except OSError as e:
+        print("Aviso: nao abriu IPv4 local:", e)
+    print(f"WebRemote ouvindo na porta {PORTA} (IPv6 + IPv4 local).")
+    config = uvicorn.Config(app, log_level="info")
+    asyncio.run(uvicorn.Server(config).serve(sockets=sockets))
