@@ -22,7 +22,7 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from PIL import Image
 
-pyautogui.FAILSAFE = False
+pyautogui.FAILSAFE = False; pyautogui.PAUSE = 0.05
 PORTA = 8766
 SESSOES = {}          # token -> expiracao
 TENTATIVAS = {}       # ip -> [timestamps de falha]
@@ -81,7 +81,7 @@ async def api_comando(request: Request):
     elif tipo == "rolar":
         pyautogui.scroll(int(msg.get("delta", 0)))
     elif tipo == "texto":
-        pyautogui.typewrite(str(msg.get("texto", "")), interval=0.01)
+        pyautogui.write(str(msg.get("texto", "")), interval=0.02); print('texto', msg.get('texto'), flush=True)
     elif tipo == "tecla":
         pyautogui.press(str(msg.get("tecla", "")))
     else:
@@ -157,7 +157,7 @@ async def ws(websocket: WebSocket):
             elif tipo == "rolar":
                 pyautogui.scroll(int(msg.get("delta", 0)))
             elif tipo == "texto":
-                pyautogui.typewrite(str(msg.get("texto", "")), interval=0.01)
+                pyautogui.write(str(msg.get("texto", "")), interval=0.02); print('texto', msg.get('texto'), flush=True)
             elif tipo == "tecla":
                 pyautogui.press(str(msg.get("tecla", "")))
     except WebSocketDisconnect:
