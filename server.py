@@ -214,7 +214,7 @@ document.getElementById('texto').addEventListener('keydown',e=>{
   if(e.key==='Enter'&&ws){ws.send(JSON.stringify({tipo:'texto',texto:e.target.value}));
   ws.send(JSON.stringify({tipo:'tecla',tecla:'enter'}));e.target.value='';}});
 function tecla(t){if(ws)ws.send(JSON.stringify({tipo:'tecla',tecla:t}));}
-</script></body></html>"""
+entrar();</script></body></html>"""
 
 if __name__ == "__main__":
     if False:
