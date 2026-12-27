@@ -48,7 +48,7 @@ def executar(msg):
         x = int(float(msg['x']) * largura); y = int(float(msg['y']) * altura)
         botao = msg.get('botao', 'left')
         pyautogui.moveTo(x, y); time.sleep(0.1)
-        pyautogui.mouseDown(button=botao); time.sleep(0.12); pyautogui.mouseUp(button=botao)
+        u=ctypes.windll.user32; u.SetCursorPos(x,y); time.sleep(0.15); d,u_=(0x0008,0x0010) if botao=='right' else (0x0002,0x0004); u.mouse_event(d,0,0,0,0); time.sleep(0.15); u.mouse_event(u_,0,0,0,0); print('clique feito',x,y,botao,flush=True)
     elif tipo == 'mover':
         pyautogui.moveTo(int(float(msg['x'])*largura), int(float(msg['y'])*altura))
     elif tipo == 'texto':
