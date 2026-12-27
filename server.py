@@ -22,7 +22,7 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from PIL import Image
 
-pyautogui.FAILSAFE = False; pyautogui.PAUSE = 0.05
+pyautogui.FAILSAFE=False; pyautogui.PAUSE=0.05; import ctypes; ctypes.windll.user32.SetProcessDPIAware(); print('SendInput ativo',flush=True)
 PORTA = 8766
 SESSOES = {}          # token -> expiracao
 TENTATIVAS = {}       # ip -> [timestamps de falha]
