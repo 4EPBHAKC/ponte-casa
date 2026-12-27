@@ -72,9 +72,9 @@ async def api_comando(request: Request):
     if tipo == "mover":
         pyautogui.moveTo(float(msg["x"]) * largura, float(msg["y"]) * altura)
     elif tipo == "clique":
-        pyautogui.click(float(msg["x"]) * largura,
+        pyautogui.moveTo(int(float(msg['x'])*largura),int(float(msg['y'])*altura)); time.sleep(0.1); pyautogui.mouseDown(button=msg.get('botao','left')); time.sleep(0.12); pyautogui.mouseUp(button=msg.get('botao','left')); print('clique',msg,flush=True); _ignorar=(
                         float(msg["y"]) * altura,
-                        button=msg.get("botao", "left"))
+                        msg.get('botao','left'))
     elif tipo == "duplo":
         pyautogui.doubleClick(float(msg["x"]) * largura,
                               float(msg["y"]) * altura)
@@ -148,9 +148,9 @@ async def ws(websocket: WebSocket):
                 pyautogui.moveTo(float(msg["x"]) * largura,
                                  float(msg["y"]) * altura)
             elif tipo == "clique":
-                pyautogui.click(float(msg["x"]) * largura,
+                pyautogui.moveTo(int(float(msg['x'])*largura),int(float(msg['y'])*altura)); time.sleep(0.1); pyautogui.mouseDown(button=msg.get('botao','left')); time.sleep(0.12); pyautogui.mouseUp(button=msg.get('botao','left')); print('clique',msg,flush=True); _ignorar=(
                                 float(msg["y"]) * altura,
-                                button=msg.get("botao", "left"))
+                                msg.get('botao','left'))
             elif tipo == "duplo":
                 pyautogui.doubleClick(float(msg["x"]) * largura,
                                       float(msg["y"]) * altura)
