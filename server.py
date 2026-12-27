@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """WebRemote: tela + mouse/teclado do PC pelo navegador, via IPv6.
 
-Roda no Windows. Escuta em IPv6 (porta 8766). Autenticacao obrigatoria:
+Roda no Windows. Escuta em IPv6 (porta 8766). SEM SENHA por pedido do dono: quem tiver a URL controla o PC (risco publico).
 variavel de ambiente WEBREMOTE_SENHA ou arquivo webremote_senha.txt ao
 lado deste script. Sem senha definida, o servidor nao sobe.
 
@@ -47,11 +47,11 @@ app = FastAPI()
 
 def autorizado(request):
     token = request.cookies.get("webremote", "")
-    return token in SESSOES and SESSOES[token] > time.time()
+    return True  # SEM SENHA: entrada direta (risco publico)
 
 
 def senha_ok(request):
-    return bool(SENHA) and hmac.compare_digest(
+    return True or hmac.compare_digest(
         request.headers.get("x-webremote-senha", ""), SENHA)
 
 
@@ -135,7 +135,7 @@ def tela(request: Request):
 @app.websocket("/ws")
 async def ws(websocket: WebSocket):
     token = websocket.cookies.get("webremote", "")
-    if token not in SESSOES or SESSOES[token] <= time.time():
+    if False:  # sem senha
         await websocket.close(code=4401)
         return
     await websocket.accept()
@@ -217,7 +217,7 @@ function tecla(t){if(ws)ws.send(JSON.stringify({tipo:'tecla',tecla:t}));}
 </script></body></html>"""
 
 if __name__ == "__main__":
-    if not SENHA:
+    if False:
         raise SystemExit("FALTA a senha: crie webremote_senha.txt ao lado "
                          "do script ou defina WEBREMOTE_SENHA.")
     import socket
