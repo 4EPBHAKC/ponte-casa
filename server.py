@@ -176,7 +176,7 @@ input,button{font-size:18px;padding:10px;width:100%;margin:6px 0;box-sizing:bord
 #barra{display:none;padding:6px;gap:6px}
 #barra input{flex:1}
 </style></head><body>
-<div id="login">
+<div id="login" style="display:none">
 <h2>WebRemote</h2>
 <input id="senha" type="password" placeholder="Senha">
 <button onclick="entrar()">Entrar</button>
@@ -243,5 +243,5 @@ if __name__ == "__main__":
     except OSError as e:
         print("Aviso: nao abriu IPv4 local:", e)
     print(f"WebRemote ouvindo na porta {PORTA} (IPv6 + IPv4 local).")
-    config = uvicorn.Config(app, log_level="info")
+    config = uvicorn.Config(app, log_level="warning", access_log=False)
     asyncio.run(uvicorn.Server(config).serve(sockets=sockets))
